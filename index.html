@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Rond Rouge Expressif Cartoon</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#e74c3c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="#e74c3c">
+  <style>
+    * { margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: #1a1a2e;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    // Service Worker (offline)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let W, H, cx, cy, radius;
+    let mouseX = 0, mouseY = 0;
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      cx = W / 2;
+      cy = H / 2;
+      radius = Math.min(W, H) * 0.2;
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    // Blinking state
+    let blinkTimer = 0;
+    let blinkDuration = 0.15;
+    let blinkCooldown = 3 + Math.random() * 4;
+    let isBlinking = false;
+    let blinkProgress = 0;
+
+    // Pupil size (breathing effect)
+    let pupilBaseSize = 1;
+
+    // Arm swing animation
+    let armSwing = 0;
+
+    // Bounce animation
+    let bounceTime = 0;
+
+    function update(dt) {
+      blinkTimer += dt;
+
+      if (!isBlinking) {
+        if (blinkTimer >= blinkCooldown) {
+          isBlinking = true;
+          blinkTimer = 0;
+          blinkProgress = 0;
+        }
+      } else {
+        blinkProgress += dt / blinkDuration;
+        if (blinkProgress >= 1) {
+          isBlinking = false;
+          blinkTimer = 0;
+          blinkCooldown = 2 + Math.random() * 5;
+        }
+      }
+
+      // Subtle pupil breathing
+      pupilBaseSize = 1 + Math.sin(Date.now() * 0.002) * 0.08;
+
+      // Arm swing
+      armSwing = Math.sin(Date.now() * 0.003) * 0.25;
+
+      // Bounce
+      bounceTime += dt;
+    }
+
+    function drawEye(eyeX, eyeY, eyeRadius) {
+      // Eye white
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(eyeX, eyeY, eyeRadius, eyeRadius * 1.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.strokeStyle = '#c0392b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.closePath();
+
+      // Clip to eye shape for pupil
+      ctx.beginPath();
+      ctx.ellipse(eyeX, eyeY, eyeRadius, eyeRadius * 1.2, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Pupil follows mouse
+      const dx = mouseX - eyeX;
+      const dy = mouseY - eyeY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const maxOffset = eyeRadius * 0.4;
+      const offsetX = (dx / Math.max(dist, 1)) * Math.min(dist * 0.05, maxOffset);
+      const offsetY = (dy / Math.max(dist, 1)) * Math.min(dist * 0.05, maxOffset);
+
+      const pupilR = eyeRadius * 0.55 * pupilBaseSize;
+
+      // Pupil gradient
+      const grad = ctx.createRadialGradient(
+        eyeX + offsetX, eyeY + offsetY, pupilR * 0.1,
+        eyeX + offsetX, eyeY + offsetY, pupilR
+      );
+      grad.addColorStop(0, '#1a1a2e');
+      grad.addColorStop(0.7, '#2c3e50');
+      grad.addColorStop(1, '#34495e');
+
+      ctx.beginPath();
+      ctx.arc(eyeX + offsetX, eyeY + offsetY, pupilR, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Iris ring
+      ctx.beginPath();
+      ctx.arc(eyeX + offsetX, eyeY + offsetY, pupilR * 0.75, 0, Math.PI * 2);
+      ctx.strokeStyle = '#6c3010';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Highlight / shine
+      ctx.beginPath();
+      ctx.arc(eyeX + offsetX - pupilR * 0.3, eyeY + offsetY - pupilR * 0.35, pupilR * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(eyeX + offsetX + pupilR * 0.2, eyeY + offsetY + pupilR * 0.2, pupilR * 0.1, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fill();
+
+      ctx.restore();
+
+      // Blink eyelid
+      if (isBlinking) {
+        const t = blinkProgress;
+        const closeAmount = t < 0.5 ? t * 2 : 2 - t * 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(eyeX, eyeY, eyeRadius + 2, (eyeRadius * 1.2 + 2) * closeAmount, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#e74c3c';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawShoe(x, y, flip) {
+      // flip: 1 = left, -1 = right
+      const s = radius * 0.45;
+      const bounce = Math.sin(bounceTime * 3) * s * 0.06;
+
+      ctx.save();
+      ctx.translate(x, y + bounce);
+      ctx.scale(flip, 1);
+
+      // Shoe body - big cartoon shoe
+      ctx.beginPath();
+      ctx.ellipse(0, 0, s * 1.1, s * 0.55, -0.15, 0, Math.PI * 2);
+      const shoeGrad = ctx.createRadialGradient(-s * 0.2, -s * 0.15, s * 0.1, 0, 0, s * 1.1);
+      shoeGrad.addColorStop(0, '#4ceb58');
+      shoeGrad.addColorStop(0.6, '#27ae60');
+      shoeGrad.addColorStop(1, '#1e8449');
+      ctx.fillStyle = shoeGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#196f3d';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Shoe sole - thick bottom
+      ctx.beginPath();
+      ctx.ellipse(s * 0.05, s * 0.35, s * 0.9, s * 0.18, -0.05, 0, Math.PI);
+      ctx.fillStyle = '#1e8449';
+      ctx.fill();
+      ctx.strokeStyle = '#145a32';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Toe bump (front of shoe)
+      ctx.beginPath();
+      ctx.ellipse(s * 0.75, s * 0.05, s * 0.35, s * 0.35, 0.1, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.fillStyle = '#27ae60';
+      ctx.fill();
+      ctx.strokeStyle = '#196f3d';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Lace holes
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(-s * 0.15 + i * s * 0.2, -s * 0.15, s * 0.04, 0, Math.PI * 2);
+        ctx.fillStyle = '#f5f5dc';
+        ctx.fill();
+        ctx.strokeStyle = '#196f3d';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Lace line
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.15, -s * 0.15);
+      ctx.lineTo(s * 0.25, -s * 0.15);
+      ctx.strokeStyle = '#f5f5dc';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawGlove(x, y, angle) {
+      const g = radius * 0.32;
+      const bounce = Math.sin(bounceTime * 3 + 1) * g * 0.08;
+
+      ctx.save();
+      ctx.translate(x, y + bounce);
+      ctx.rotate(angle + armSwing * (x < cx ? 1 : -1));
+
+      // Glove body - round cartoon glove
+      ctx.beginPath();
+      ctx.arc(0, 0, g, 0, Math.PI * 2);
+      const gloveGrad = ctx.createRadialGradient(-g * 0.2, -g * 0.2, g * 0.1, 0, 0, g);
+      gloveGrad.addColorStop(0, '#fff176');
+      gloveGrad.addColorStop(0.6, '#fdd835');
+      gloveGrad.addColorStop(1, '#f9a825');
+      ctx.fillStyle = gloveGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#f57f17';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Fingers - 4 stubby cartoon fingers
+      const fingerAngles = [-0.8, -0.3, 0.2, 0.65];
+      const fingerR = g * 0.32;
+      for (let i = 0; i < 4; i++) {
+        const fa = fingerAngles[i];
+        const fx = Math.cos(fa) * g * 0.85;
+        const fy = Math.sin(fa) * g * 0.85;
+
+        ctx.beginPath();
+        ctx.arc(fx, fy, fingerR, 0, Math.PI * 2);
+        const fGrad = ctx.createRadialGradient(fx - fingerR * 0.2, fy - fingerR * 0.2, fingerR * 0.1, fx, fy, fingerR);
+        fGrad.addColorStop(0, '#fff176');
+        fGrad.addColorStop(0.7, '#fdd835');
+        fGrad.addColorStop(1, '#f9a825');
+        ctx.fillStyle = fGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#f57f17';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Thumb
+      const thumbX = -g * 0.7;
+      const thumbY = g * 0.5;
+      ctx.beginPath();
+      ctx.arc(thumbX, thumbY, fingerR * 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = '#fdd835';
+      ctx.fill();
+      ctx.strokeStyle = '#f57f17';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Cuff (wrist part)
+      ctx.beginPath();
+      ctx.ellipse(0, g * 0.85, g * 0.55, g * 0.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#fdd835';
+      ctx.fill();
+      ctx.strokeStyle = '#f57f17';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Cuff line detail
+      ctx.beginPath();
+      ctx.ellipse(0, g * 0.85, g * 0.45, g * 0.12, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = '#f9a825';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawArm(fromX, fromY, toX, toY) {
+      // Cartoon arm - thick line
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.strokeStyle = '#c0392b';
+      ctx.lineWidth = radius * 0.12;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Arm outline
+      ctx.strokeStyle = '#a93226';
+      ctx.lineWidth = radius * 0.14;
+      ctx.lineCap = 'round';
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function drawLeg(fromX, fromY, toX, toY) {
+      // Cartoon leg
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.strokeStyle = '#c0392b';
+      ctx.lineWidth = radius * 0.13;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.strokeStyle = '#a93226';
+      ctx.lineWidth = radius * 0.15;
+      ctx.lineCap = 'round';
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Background gradient
+      const bgGrad = ctx.createRadialGradient(cx, cy, radius * 0.5, cx, cy, Math.max(W, H));
+      bgGrad.addColorStop(0, '#2a1a3e');
+      bgGrad.addColorStop(1, '#0d0d1a');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Floor line
+      const floorY = cy + radius * 1.85;
+      ctx.beginPath();
+      ctx.moveTo(0, floorY);
+      ctx.lineTo(W, floorY);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Shadow under the character
+      ctx.beginPath();
+      ctx.ellipse(cx, floorY, radius * 0.9, radius * 0.1, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fill();
+
+      // Bounce offset for the whole body
+      const bodyBounce = Math.sin(bounceTime * 3) * radius * 0.03;
+      const bodyY = cy + bodyBounce;
+
+      // --- LEGS ---
+      const legTopY = bodyY + radius * 0.9;
+      const legBottomY = floorY - radius * 0.25;
+      const leftLegX = cx - radius * 0.3;
+      const rightLegX = cx + radius * 0.3;
+
+      drawLeg(leftLegX, legTopY, leftLegX - radius * 0.15, legBottomY);
+      drawLeg(rightLegX, legTopY, rightLegX + radius * 0.15, legBottomY);
+
+      // --- SHOES ---
+      drawShoe(leftLegX - radius * 0.15, legBottomY + radius * 0.05, 1);
+      drawShoe(rightLegX + radius * 0.15, legBottomY + radius * 0.05, -1);
+
+      // --- ARMS ---
+      const armY = bodyY + radius * 0.1;
+      const leftArmEndX = cx - radius * 1.5;
+      const leftArmEndY = armY + radius * 0.5 + Math.sin(bounceTime * 3) * radius * 0.1;
+      const rightArmEndX = cx + radius * 1.5;
+      const rightArmEndY = armY + radius * 0.5 + Math.sin(bounceTime * 3 + Math.PI) * radius * 0.1;
+
+      drawArm(cx - radius * 0.9, armY, leftArmEndX, leftArmEndY);
+      drawArm(cx + radius * 0.9, armY, rightArmEndX, rightArmEndY);
+
+      // --- GLOVES ---
+      drawGlove(leftArmEndX, leftArmEndY, -0.3);
+      drawGlove(rightArmEndX, rightArmEndY, 0.3);
+
+      // --- MAIN FACE/BODY ---
+      const faceGrad = ctx.createRadialGradient(cx - radius * 0.3, bodyY - radius * 0.3, radius * 0.1, cx, bodyY, radius);
+      faceGrad.addColorStop(0, '#ff6b6b');
+      faceGrad.addColorStop(0.5, '#e74c3c');
+      faceGrad.addColorStop(1, '#c0392b');
+
+      ctx.beginPath();
+      ctx.arc(cx, bodyY, radius, 0, Math.PI * 2);
+      ctx.fillStyle = faceGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#a93226';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Cheeks (blush)
+      ctx.beginPath();
+      ctx.arc(cx - radius * 0.55, bodyY + radius * 0.25, radius * 0.18, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,100,100,0.35)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(cx + radius * 0.55, bodyY + radius * 0.25, radius * 0.18, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,100,100,0.35)';
+      ctx.fill();
+
+      // Eyes
+      const eyeSpacing = radius * 0.35;
+      const eyeY = bodyY - radius * 0.1;
+      const eyeRadius = radius * 0.22;
+
+      drawEye(cx - eyeSpacing, eyeY, eyeRadius);
+      drawEye(cx + eyeSpacing, eyeY, eyeRadius);
+
+      // Eyebrows
+      const browY = eyeY - eyeRadius * 1.8;
+      const browWidth = eyeRadius * 1.3;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - eyeSpacing - browWidth, browY + radius * 0.04);
+      ctx.quadraticCurveTo(cx - eyeSpacing, browY - radius * 0.06, cx - eyeSpacing + browWidth, browY + radius * 0.01);
+      ctx.strokeStyle = '#a93226';
+      ctx.lineWidth = radius * 0.04;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx + eyeSpacing - browWidth, browY + radius * 0.01);
+      ctx.quadraticCurveTo(cx + eyeSpacing, browY - radius * 0.06, cx + eyeSpacing + browWidth, browY + radius * 0.04);
+      ctx.strokeStyle = '#a93226';
+      ctx.lineWidth = radius * 0.04;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+
+      // Mouth - cute smile
+      ctx.beginPath();
+      ctx.arc(cx, bodyY + radius * 0.35, radius * 0.25, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.strokeStyle = '#a93226';
+      ctx.lineWidth = radius * 0.04;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
+    let lastTime = performance.now();
+
+    function loop(time) {
+      const dt = (time - lastTime) / 1000;
+      lastTime = time;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
